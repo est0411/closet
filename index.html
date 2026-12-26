@@ -38,6 +38,8 @@ h3{font-size:15px;font-weight:700;line-height:1.4}
 .tag{position:relative;display:flex;flex-direction:column;justify-content:flex-start;width:100%;min-width:0;padding:0;text-align:left}
 .tag img{display:block;width:100%;aspect-ratio:1/1.08;object-fit:cover;background:var(--fill);border-radius:12px}
 .tag span{display:block;max-width:100%;margin-top:6px;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wall{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:22px}.wall .tag img{border-radius:8px}.albumhead{display:flex;align-items:center;gap:6px;margin-bottom:8px}.albumhead button{padding:0 10px 0 0;color:var(--soft)}
+.cover{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;aspect-ratio:1/1.08;border-radius:12px;overflow:hidden;background:var(--fill)}.cover img{width:100%!important;height:100%;min-height:0;aspect-ratio:auto!important;border-radius:0!important;object-fit:cover}.cover.n1 img{grid-area:1/1/3/3}.cover.n2 img,.cover.n3 img:first-child{grid-row:1/3}
 .pager{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:10px}
 .pager button{min-width:64px}
 button:disabled{opacity:.3}
@@ -69,7 +71,7 @@ input[type=text],textarea{width:100%;font-size:16px;padding:10px;border:1px soli
 .muted{color:var(--soft);font-size:14px}
 .tabs{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:12px;padding:3px;background:var(--fill);border-radius:12px}
 .tabs button{min-height:40px;border-radius:9px;color:var(--soft);font-size:16px}.tabs button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.groups{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--line)}.groups button{flex:1;padding:4px 0;white-space:nowrap;color:var(--soft);border-bottom:2px solid transparent;margin-bottom:-1px}
+.groups{display:flex;gap:2px;overflow-x:auto;overflow-y:hidden;margin-bottom:12px;border-bottom:1px solid var(--line)}.groups button{flex:1 0 auto;padding:4px 1px;font-size:15px;white-space:nowrap;color:var(--soft);border-bottom:2px solid transparent;margin-bottom:-1px}
 .groups button[aria-pressed=true]{color:var(--ink);font-weight:700;border-color:var(--ink)}
 .board{display:flex;gap:3px;aspect-ratio:1/1.08;background:var(--card)}
 .board div{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.board div:first-child:not(:last-child){flex:1.55}
@@ -97,13 +99,15 @@ input[type=text],textarea{width:100%;font-size:16px;padding:10px;border:1px soli
   <div class="chips" id="fitFilter" style="margin-top:14px" hidden></div>
   <button class="search" id="openSearch">選標籤找衣服</button>
   <div class="chips" id="active"></div>
-  <div class="bar"><span id="count" aria-live="polite"></span><button class="link" id="clear" hidden>清除條件</button></div>
+  <div class="bar"><span id="count" aria-live="polite"></span><span><button class="link" id="clear" hidden>清除條件</button><button class="link" id="wallBtn"></button></span></div>
   <div class="grid" id="grid"></div>
+  <div id="wallBox" hidden></div>
   <div class="empty" id="empty" hidden></div>
   <nav class="pager" id="pager" aria-label="換頁"><button id="prev">上一頁</button><span id="pageNo"></span><button id="next">下一頁</button></nav>
 </main>
 <button class="solid shoot" id="shoot">拍照新增</button>
 <input type="file" id="photo" accept="image/*" hidden>
+<input type="file" id="wornFile" accept="image/*" hidden>
 <input type="file" id="restore" accept=".zip,application/zip" hidden>
 
 <dialog class="full" id="searchDlg"><div class="top"><h2>找衣服</h2><button class="link" id="searchClear">全部清除</button></div>
@@ -119,7 +123,7 @@ input[type=text],textarea{width:100%;font-size:16px;padding:10px;border:1px soli
 <div class="foot"><button class="line danger" id="viewDelete">刪除</button><button class="line" id="viewEdit">修改</button><button class="solid" id="viewMatch">拿來搭配</button></div></dialog>
 
 <dialog class="full" id="fitDlg"><div class="top"><h2 id="fitTitle"></h2><button class="link" id="fitClose">關閉</button></div>
-<div class="body"><div id="fitBoard"></div><p id="fitNoteText" style="margin-bottom:14px"></p><div class="pair" id="fitPics"></div></div>
+<div class="body"><div id="fitBoard"></div><p id="fitNoteText" style="margin-bottom:14px"></p><section><h3>實穿照</h3><img class="big" id="wornImg" alt="這套的實穿照" hidden><div class="chips"><button class="line" id="wornAdd"></button><button class="line danger" id="wornDel" hidden>刪掉照片</button></div></section><h3 style="margin-bottom:8px">這套的衣服</h3><div class="pair" id="fitPics"></div></div>
 <div class="foot"><button class="line danger" id="fitDelete">刪除</button><button class="line" id="fitEdit">修改</button><button class="solid" id="fitOk"></button></div></dialog>
 
 <dialog class="full" id="fitEditDlg"><div class="top"><h2 id="fitEditTitle"></h2><button class="link" id="fitCancel">取消</button></div>
@@ -156,12 +160,15 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const PER=4;
 const mk=(id,name,tags)=>({id,name,tags:tags.split(' ').map((n,i)=>({id:id+i,name:n}))});
-const GROUPS=[['top','上半身'],['body','連身'],['bottom','下半身'],['home','居家'],['under','貼身'],['bag','包包'],['shoe','鞋子'],['acc','配件']];
+const GROUPS=[['top','上半身'],['body','連身'],['bottom','下半身'],['sport','運動'],['home','居家'],['under','貼身'],['bag','包包'],['shoe','鞋子'],['acc','配件']];
 /* id、名稱、大類、屬於哪個款式底下（小分類） */
 const STYLES=[['t-crop','短版上衣','top'],['style0','棉T','top'],['style1','大學T','top'],['style2','帽T','top'],['style3','襯衫','top'],['style4','針織衫','top'],
  ['t-thin','貼身薄外套','top'],['t-thick','貼身厚外套','top'],['style5','外套','top'],['s-down','羽絨服','top'],['s-cami','內搭小可愛','top'],
  ['style6','洋裝','body'],['t-jump','連身褲','body'],
  ['s-pants','長褲','bottom'],['s-shorts','短褲','bottom'],['s-lskirt','長裙','bottom'],['s-sskirt','短裙','bottom'],['s-legging','內搭褲','bottom'],
+ ['v-top','運動上衣','sport'],['v-short','運動短袖','sport','v-top'],['v-long','運動長袖','sport','v-top'],['v-cover','運動罩衫','sport','v-top'],
+ ['v-bottom','運動下半身','sport'],['v-loose','寬鬆運動褲','sport','v-bottom'],['v-fit','合身運動褲','sport','v-bottom'],['v-boot','喇叭瑜伽褲','sport','v-bottom'],['v-legging','運動內搭褲','sport','v-bottom'],['v-shorts','運動短褲','sport','v-bottom'],
+ ['v-bra','運動內衣','sport'],
  ['s-hpants','居家長褲','home'],['s-hshorts','居家短褲','home'],['t-pj','睡衣','home'],['s-pset','睡衣整套','home'],['t-pdress','睡衣裙','home'],
  ['s-bra','內衣','under'],['s-panty','內褲','under'],['t-ucami','貼身小可愛','under'],['t-sock','襪子','under'],['t-midsock','稍長襪','under','t-sock'],['t-shortsock','短襪','under','t-sock'],['u-heattop','發熱衣','under'],['u-heatpants','發熱褲','under'],
  ['s-tote','托特包','bag'],['s-smallbag','小包包','bag'],['s-shoulder','肩背包','bag'],['s-cross','斜背包','bag'],
@@ -171,7 +178,7 @@ const PLACES=[['p-bag1','收納袋一'],['p-bag2','收納袋二'],['p-bag3','收
 const mkStyle=([id,name,group,parent])=>parent?{id,name,group,parent}:{id,name,group},mkPlace=([id,name])=>({id,name});
 /* 不再內建的選項；已經有衣服用到的會留著 */
 const RETIRED={style:['褲子','裙子','睡衣上衣','睡衣長褲'],color:['綠','黃','粉','紫'],place:['抽屜','收納箱']};
-const groupOf=n=>/居家|睡/.test(n)?'home':/洋裝|連身/.test(n)?'body':/內衣|內褲|襪|貼身小|發熱/.test(n)?'under':/帽$|圍巾|手套/.test(n)?'acc':/鞋|靴/.test(n)?'shoe':/包$|袋$/.test(n)?'bag':/褲|^裙|長裙|短裙|半裙/.test(n)?'bottom':'top';
+const groupOf=n=>/運動|瑜伽/.test(n)?'sport':/居家|睡/.test(n)?'home':/洋裝|連身/.test(n)?'body':/內衣|內褲|襪|貼身小|發熱/.test(n)?'under':/帽$|圍巾|手套/.test(n)?'acc':/鞋|靴/.test(n)?'shoe':/包$|袋$/.test(n)?'bag':/褲|^裙|長裙|短裙|半裙/.test(n)?'bottom':'top';
 const ORDER=['style','color','sleeve','neck','thick','place'];
 /* 這些款式不分袖長 */
 const sleeveless=(n,g)=>g==='home'?/褲/.test(n):/小可愛|發熱衣/.test(n)?false:g!=='top'&&g!=='body'||/羽絨|背心/.test(n);
@@ -196,13 +203,13 @@ function arrange(cs){const st=cs.find(c=>c.id==='style');if(st)st.tags.forEach(t
 function upgrade(cs,its,from){const gone=from<2?new Set((cs.find(c=>c.id==='season')||{tags:[]}).tags.map(t=>t.id)):new Set();if(from<2)cs=cs.filter(c=>c.id!=='season');
  const used=t=>its.some(i=>i.tags.includes(t.id));
  const refresh=(id,list,make,only)=>{const c=cs.find(c=>c.id===id);if(!c)return;if(!only)c.tags=c.tags.filter(t=>!RETIRED[id].includes(t.name)||used(t));if(!list)return;
-  list.forEach(x=>{if(!c.tags.some(t=>t.id===x[0]||t.name===x[1])&&(only?only.test(x[0]):/^[tpu]-/.test(x[0])||from<2&&/^s-/.test(x[0]))){const t=make(x);if(t.parent&&!c.tags.some(y=>y.id===t.parent)){const q=c.tags.find(y=>y.name===list.find(z=>z[0]===t.parent)[1]);if(!q)return;t.parent=q.id;t.group=q.group}c.tags.push(t)}});
+  list.forEach(x=>{if(!c.tags.some(t=>t.id===x[0]||t.name===x[1])&&(only?only.test(x[0]):/^[tpuv]-/.test(x[0])||from<2&&/^s-/.test(x[0]))){const t=make(x);if(t.parent&&!c.tags.some(y=>y.id===t.parent)){const q=c.tags.find(y=>y.name===list.find(z=>z[0]===t.parent)[1]);if(!q)return;t.parent=q.id;t.group=q.group}c.tags.push(t)}});
   const n=t=>{const i=list.findIndex(x=>x[0]===t.id);return i<0?999:i};c.tags=c.tags.map((t,i)=>[t,i]).sort((a,b)=>n(a[0])-n(b[0])||a[1]-b[1]).map(x=>x[0])};
- if(from<5){refresh('style',STYLES,mkStyle);refresh('color');refresh('place',PLACES,mkPlace)}else refresh('style',STYLES,mkStyle,/^u-/);
- if(!cs.some(c=>c.id==='thick'||c.name==='厚度'))cs.push(THICK());
- cs.forEach(c=>{if(EXTRA[c.id])withNew(c);if(c.id==='style')c.tags.forEach(t=>{if(['s-cami','t-ucami'].includes(t.id))t.noSleeve=false})});
+ if(from<5){refresh('style',STYLES,mkStyle);refresh('color');refresh('place',PLACES,mkPlace)}else refresh('style',STYLES,mkStyle,from<7?/^[uv]-/:/^v-/);
+ if(from<7&&!cs.some(c=>c.id==='thick'||c.name==='厚度'))cs.push(THICK());
+ if(from<6)cs.forEach(c=>{if(EXTRA[c.id])withNew(c);if(c.id==='style')c.tags.forEach(t=>{if(['s-cami','t-ucami'].includes(t.id))t.noSleeve=false})});
  const dress=cs.flatMap(c=>c.tags).find(t=>t.id==='style6');if(dress)dress.group='body';
- if(!cs.some(c=>c.id==='neck'||c.name==='領口'))cs.push(NECK());
+ if(from<5&&!cs.some(c=>c.id==='neck'||c.name==='領口'))cs.push(NECK());
  return [arrange(cs),its.map(i=>({...i,tags:i.tags.filter(t=>!gone.has(t))}))]}
 let db,cats=[],items=[],fits=[],evs=[],evView=null,evDraft=null,tab='items',fitShow='all',fitView=null,fitDraft=null,picked=new Set(),page=0,draft=null,viewing=null;
 const urls=new Map();
@@ -250,7 +257,7 @@ function tagSections(box,set,{adding,changed}){box.replaceChildren();
     b.onclick=()=>{if(set.has(t.id)){set.delete(t.id);c.tags.forEach(x=>x.parent===t.id&&set.delete(x.id))}else set.add(t.id);b.setAttribute('aria-pressed',set.has(t.id));if(c.id==='style')tagSections(box,set,{adding,changed});changed&&changed()};w.append(b)});
    if(adding){const b=el('button','chip add','＋');b.setAttribute('aria-label','新增'+(parent?parent.name:gn||c.name)+'標籤');
     b.onclick=async()=>{try{const t=await newTag(c,g,parent);if(t){set.add(t.id);tagSections(box,set,{adding,changed})}}catch(e){fail(e)}};w.append(b)}};
-  chips(w,tags.filter(t=>!t.parent));
+  chips(w,tags.filter(t=>!t.parent||!tags.some(x=>x.id===t.parent)));
   tags.filter(t=>set.has(t.id)&&tags.some(x=>x.parent===t.id)).forEach(t=>{const w2=el('div','chips sub');s.append(el('h4','',t.name+'種類'),w2);chips(w2,tags.filter(x=>x.parent===t.id),t)})});
   box.append(s)});
  if(adding){const b=el('button','line','新增分類');b.style.marginBottom='22px';b.onclick=async()=>{try{await newCat();tagSections(box,set,{adding,changed})}catch(e){fail(e)}};box.append(b)}}
@@ -259,19 +266,32 @@ function tagSections(box,set,{adding,changed}){box.replaceChildren();
 const found=()=>items.filter(it=>[...picked].every(t=>it.tags.includes(t)));
 const namesOf=(it,c)=>c.tags.filter(t=>it.tags.includes(t.id)).map(t=>t.name);
 function render(){[['tabItems','items'],['tabFits','fits'],['tabEvs','evs']].forEach(([b,t])=>$(b).setAttribute('aria-pressed',tab===t));
- $('openSearch').hidden=$('active').hidden=tab!=='items';$('fitFilter').hidden=tab!=='fits';
+ $('openSearch').hidden=$('active').hidden=tab!=='items';$('fitFilter').hidden=tab!=='fits';$('wallBtn').hidden=tab!=='items'||!items.length||picked.size>0;$('wallBtn').textContent=wall?'一頁四張':'相簿';$('wallBox').hidden=true;$('grid').hidden=false;
  $('shoot').textContent={items:'拍照新增',fits:'新增搭配',evs:'新增場合'}[tab];({items:renderItems,fits:renderFits,evs:renderEvs})[tab]()}
 function paging(pages){$('pager').hidden=pages<2;$('pageNo').textContent=(page+1)+' / '+pages;$('prev').disabled=page===0;$('next').disabled=page>=pages-1}
-function renderItems(){const list=found(),pages=Math.max(1,Math.ceil(list.length/PER));page=Math.max(0,Math.min(page,pages-1));
+let wall=false;try{wall=localStorage.getItem('wall')==='1'}catch(e){}
+let album=null;$('wallBtn').onclick=()=>{wall=!wall;album=null;page=0;try{localStorage.setItem('wall',wall?'1':'0')}catch(e){}render()};
+function renderItems(){const list=found(),per=PER,pages=Math.max(1,Math.ceil(list.length/per));page=Math.max(0,Math.min(page,pages-1));
  $('active').replaceChildren();
  cats.forEach(c=>c.tags.forEach(t=>{if(!picked.has(t.id))return;const b=el('button','chip','#'+t.name+' ×');b.setAttribute('aria-pressed','true');
   b.setAttribute('aria-label','移除條件 '+t.name);b.onclick=()=>{picked.delete(t.id);page=0;render()};$('active').append(b)}));
  $('count').textContent=picked.size?'符合全部條件：'+list.length+' 件':'共 '+items.length+' 件';$('clear').hidden=!picked.size;
- $('grid').replaceChildren(...list.slice(page*PER,page*PER+PER).map(it=>{const b=el('button','tag'),i=el('img');i.src=url(it);i.alt='';
+ $('grid').replaceChildren(...list.slice(page*per,page*per+per).map(it=>{const b=el('button','tag'),i=el('img');i.loading='lazy';i.decoding='async';i.src=url(it);i.alt='';
   const label=cats.flatMap(c=>namesOf(it,c)).map(n=>'#'+n).join(' ')||'還沒有標籤';b.append(i,el('span','',label));b.onclick=()=>view(it);return b}));
  $('empty').hidden=list.length>0;$('empty').textContent=items.length?'沒有同時符合這些標籤的衣服，拿掉一個條件試試。':'還沒有衣服，按「拍照新增」放進第一件。';
- paging(pages)}
-const turn=n=>{page+=n;render()};
+ paging(pages);if(wall&&!picked.size&&items.length)renderAlbum()}
+/* 相簿：先看大分類，點進去是按顏色排的縮圖牆 */
+function renderAlbum(){const st=cats.find(c=>c.id==='style'),co=cats.find(c=>c.id==='color'),inG=(i,g)=>!!st&&st.tags.some(t=>t.group===g&&i.tags.includes(t.id));
+ const groups=[...GROUPS.map(([g,n])=>[g,n,items.filter(i=>inG(i,g))]),['none','還沒選款式',items.filter(i=>!GROUPS.some(([g])=>inG(i,g)))]].filter(x=>x[2].length);
+ $('pager').hidden=true;const cur=groups.find(x=>x[0]===album);if(!cur){album=null;
+  $('grid').replaceChildren(...groups.map(([g,n,its])=>{const b=el('button','tag'),c=el('div','cover n'+Math.min(4,its.length));its.slice(0,4).forEach(i=>{const m=el('img');m.src=url(i);m.alt='';c.append(m)});
+   b.append(c,el('span','',n),el('em','',its.length+' 件'));b.onclick=()=>{album=g;render();scrollTo(0,0)};return b}));return}
+ const box=$('wallBox'),h=el('div','albumhead'),bk=el('button','','← 相簿');bk.setAttribute('aria-label','回到相簿');bk.onclick=()=>{album=null;render();scrollTo(0,0)};h.append(bk,el('h2','',cur[1]));box.replaceChildren(h);
+ const left=new Set(cur[2]),sec=(co?co.tags:[]).map(t=>{const x=[...left].filter(i=>i.tags.includes(t.id));x.forEach(i=>left.delete(i));return [t.name,x]});sec.push(['還沒選顏色',[...left]]);
+ sec.filter(x=>x[1].length).forEach(([n,its])=>{const w=el('div','wall');its.forEach(i=>{const b=el('button','tag'),m=el('img');m.loading='lazy';m.decoding='async';m.src=url(i);m.alt=titleOf(i);b.append(m);b.onclick=()=>view(i);w.append(b)});
+  const t=el('h3','',n+'　'+its.length+' 件');t.style.marginBottom='8px';box.append(t,w)});
+ $('count').textContent=cur[2].length+' 件';$('grid').hidden=true;box.hidden=false}
+const turn=n=>{if(wall&&tab==='items'&&!picked.size)return;page+=n;render()};
 $('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);
 let sx=0,sy=0;$('grid').addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
 $('grid').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy))turn(dx<0?1:-1)});
@@ -318,14 +338,14 @@ $('viewClose').onclick=()=>$('viewDlg').close();
 $('viewEdit').onclick=()=>{$('viewDlg').close();edit(viewing,false)};
 $('viewDelete').onclick=async()=>{const r=await ask({title:'刪除這件衣服？',text:'照片和標籤都會刪掉，不能復原。'+(fits.some(f=>f.items.includes(viewing.id))?'它也會從已存的搭配裡拿掉。':''),buttons:[['取消',''],['刪除','ok','solid']]});if(r.act!=='ok')return;
  try{const nf=fits.map(f=>({...f,items:f.items.filter(i=>i!==viewing.id)})).filter(f=>f.items.length);
- await write((s,m)=>{s.delete(viewing.id);m.put(nf,'fits')});fits=nf;await tidyEvs();items=items.filter(x=>x.id!==viewing.id);dropUrl(viewing.id);$('viewDlg').close();render()}catch(e){fail(e)}};
+ await write((s,m)=>{s.delete(viewing.id);m.put(nf,'fits');fits.forEach(f=>nf.some(x=>x.id===f.id)||m.delete(wornKey(f.id)))});fits=nf;await tidyEvs();items=items.filter(x=>x.id!==viewing.id);dropUrl(viewing.id);$('viewDlg').close();render()}catch(e){fail(e)}};
 
 /* 搭配 */
 const itemsOf=f=>f.items.map(id=>items.find(i=>i.id===id)).filter(Boolean);
 const saveFits=nf=>write((s,m)=>m.put(nf,'fits')).then(()=>{fits=nf});
 $('tabItems').onclick=()=>{tab='items';page=0;render()};$('tabFits').onclick=()=>{tab='fits';page=0;render()};$('tabEvs').onclick=()=>{tab='evs';page=0;render()};
 /* 組合畫面：左欄由上到下是上半身、下半身，右欄是包包、鞋子和其他 */
-function board(f,big){const st=cats.find(c=>c.id==='style'),g=i=>{const t=st&&st.tags.find(t=>i.tags.includes(t.id));return t?t.group:''},all=itemsOf(f);
+function board(f,big){const st=cats.find(c=>c.id==='style'),g=i=>{const t=st&&st.tags.find(t=>i.tags.includes(t.id));if(!t)return'';if(t.group!=='sport')return t.group;const n=st.tags.filter(x=>i.tags.includes(x.id)).map(x=>x.name).join();return /內衣/.test(n)?'under':/褲|下半身/.test(n)?'bottom':'top'},all=itemsOf(f);
  const pickG=(...k)=>all.filter(i=>k.includes(g(i)));const tp=pickG('top','body'),bt=pickG('bottom','home'),a=bt.length?1:2,z=tp.length?1:2;let L=[...tp.slice(0,a),...bt.slice(0,z)],R=[...tp.slice(a),...bt.slice(z),...pickG('','under','bag','shoe','acc')];
  if(!L.length){L=R.slice(0,Math.ceil(R.length/2));R=R.slice(L.length)}if(!R.length&&L.length>2){R=L.slice(2);L=L.slice(0,2)}if(!big){L=L.slice(0,3);R=R.slice(0,3)}
  const b=el('div','board'+(big?' big-b':''));[L,R].forEach(x=>{if(!x.length)return;const c=el('div');x.forEach(i=>{const m=el('img');m.src=url(i);m.alt=big?titleOf(i):'';c.append(m)});b.append(c)});return b}
@@ -335,14 +355,23 @@ function renderFits(){const n=ok=>fits.filter(f=>f.ok===ok).length;
  $('count').textContent=list.length+' 套';$('clear').hidden=true;
  $('grid').replaceChildren(...list.slice(page*PER,page*PER+PER).map(f=>{const its=itemsOf(f),b=el('button','tag'),g=board(f),l=el('span','',f.name);b.append(g,l,el('em','',(f.ok?'穿過 OK':'待選')+'，'+its.length+' 件'));b.onclick=()=>viewFit(f);return b}));
  $('empty').hidden=list.length>0;$('empty').textContent=fits.length?'這一類還沒有搭配。':'還沒有搭配，按「新增搭配」選幾件存成一套。';paging(pages)}
-function viewFit(f){fitView=f;$('fitTitle').textContent=f.name;$('fitBoard').replaceChildren(board(f,true));$('fitPics').replaceChildren(...itemsOf(f).map(i=>{const b=el('button','tag'),m=el('img');m.src=url(i);m.alt='';
+const wornKey=id=>'worn:'+id,getMeta=k=>wrap(db.transaction('meta').objectStore('meta').get(k));let wornUrl=null;
+async function drawWorn(f){const im=$('wornImg');im.hidden=true;im.removeAttribute('src');if(wornUrl){URL.revokeObjectURL(wornUrl);wornUrl=null}
+ $('wornAdd').textContent=f.worn?'換一張':'加實穿照';$('wornDel').hidden=!f.worn;if(!f.worn)return;
+ const p=await getMeta(wornKey(f.id));if(!p||fitView.id!==f.id)return;if(wornUrl)URL.revokeObjectURL(wornUrl);wornUrl=URL.createObjectURL(new Blob([p],{type:'image/jpeg'}));im.src=wornUrl;im.hidden=false}
+async function setWorn(photo){const f={...fitView,worn:photo?Date.now():0},nf=fits.map(x=>x.id===f.id?f:x);
+ await write((s,m)=>{photo?m.put(photo,wornKey(f.id)):m.delete(wornKey(f.id));m.put(nf,'fits')});fits=nf;viewFit(f)}
+$('wornAdd').onclick=()=>$('wornFile').click();
+$('wornFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await setWorn(await shrink(f))}catch(x){fail(x)}};
+$('wornDel').onclick=async()=>{const r=await ask({title:'刪掉實穿照？',text:'只刪這張照片，搭配會留著。',buttons:[['取消',''],['刪除','ok','solid']]});if(r.act==='ok')try{await setWorn(null)}catch(x){fail(x)}};
+function viewFit(f){fitView=f;drawWorn(f).catch(fail);$('fitTitle').textContent=f.name;$('fitBoard').replaceChildren(board(f,true));$('fitPics').replaceChildren(...itemsOf(f).map(i=>{const b=el('button','tag'),m=el('img');m.src=url(i);m.alt='';
   const pl=cats.find(c=>c.id==='place'),where=pl?namesOf(i,pl).join('、'):'';b.append(m,el('span','',titleOf(i)));if(where)b.append(el('span','muted',where));b.onclick=()=>view(i);return b}));
  $('fitNoteText').textContent=f.note||'';$('fitOk').textContent=f.ok?'改回待選':'穿過，這套 OK';if(!$('fitDlg').open)$('fitDlg').showModal()}
 $('fitClose').onclick=()=>$('fitDlg').close();
 $('viewDlg').onclose=()=>{if(!$('fitDlg').open){if($('evDlg').open)freshEv();return}const f=fits.find(x=>x.id===fitView.id);f?viewFit(f):$('fitDlg').close()};
 $('fitOk').onclick=async()=>{try{const f={...fitView,ok:!fitView.ok};await saveFits(fits.map(x=>x.id===f.id?f:x));viewFit(f);render()}catch(e){fail(e)}};
 $('fitDelete').onclick=async()=>{const r=await ask({title:'刪除這套搭配？',text:'只刪掉搭配，衣服都會留著。'+(evs.some(e=>e.fits.includes(fitView.id))?'它也會從場合裡拿掉。':''),buttons:[['取消',''],['刪除','ok','solid']]});if(r.act!=='ok')return;
- try{await saveFits(fits.filter(x=>x.id!==fitView.id));await tidyEvs();$('fitDlg').close();render()}catch(e){fail(e)}};
+ try{await saveFits(fits.filter(x=>x.id!==fitView.id));await write((s,m)=>m.delete(wornKey(fitView.id)));await tidyEvs();$('fitDlg').close();render()}catch(e){fail(e)}};
 $('fitEdit').onclick=()=>editFit(fitView);
 $('viewMatch').onclick=()=>{const id=viewing.id;$('viewDlg').close();if($('fitDlg').open)$('fitDlg').close();if($('evDlg').open)$('evDlg').close();editFit(null,id)};
 function editFit(f,first){fitDraft={f,set:new Set(f?f.items:first?[first]:[]),ok:f?f.ok:false,cat:null};$('fitEditTitle').textContent=f?'修改搭配':'新增搭配';
@@ -355,7 +384,7 @@ function drawPick(){const st=cats.find(c=>c.id==='style'),inG=(i,g)=>!!st&&st.ta
   b.setAttribute('aria-pressed',fitDraft.set.has(i.id));b.onclick=()=>{const s=fitDraft.set;s.has(i.id)?s.delete(i.id):s.add(i.id);b.setAttribute('aria-pressed',s.has(i.id));fitCount()};return b}));fitCount()}
 $('fitCancel').onclick=()=>$('fitEditDlg').close();
 $('fitSave').onclick=async()=>{const {f,set,ok}=fitDraft;let n=1;while(fits.some(x=>x.name==='待選 '+n))n++;
- const o={id:f?f.id:uid(),created:f?f.created:Date.now(),name:$('fitName').value.trim()||(f?f.name:'待選 '+n),items:[...set],ok,note:$('fitNote').value.trim()};
+ const o={worn:f&&f.worn||0,id:f?f.id:uid(),created:f?f.created:Date.now(),name:$('fitName').value.trim()||(f?f.name:'待選 '+n),items:[...set],ok,note:$('fitNote').value.trim()};
  try{await saveFits(f?fits.map(x=>x.id===o.id?o:x):[o,...fits]);$('fitEditDlg').close();if(f)viewFit(o);else if($('evDlg').open);else{tab='fits';fitShow='all';page=0}render()}catch(e){fail(e)}};
 
 /* 場合：從存好的搭配裡挑 */
@@ -402,7 +431,7 @@ function drawManage(){const box=$('manage');box.replaceChildren();
   s.append(h);rows(c).forEach(([g,gn,tags])=>{const w=el('div','chips');if(gn)s.append(el('h4','',gn));s.append(w);
   const put=(w,list,parent)=>{list.forEach(t=>{const k=el('button','chip',t.name);k.onclick=()=>manageOne('標籤',t,c.tags,usedBy([t.id]),()=>{const ids=c.tags.filter(x=>x===t||x.parent===t.id).map(x=>x.id);c.tags=c.tags.filter(x=>!ids.includes(x.id));return removeTags(ids)},c.id==='style'&&cats.some(x=>x.id==='sleeve')?[t.noSleeve?'改成要選袖長':'改成不選袖長',()=>{t.noSleeve=!t.noSleeve}]:null);w.append(k)});
   const a=el('button','chip add','＋');a.setAttribute('aria-label','新增'+(parent?parent.name:gn||c.name)+'標籤');a.onclick=async()=>{try{await newTag(c,g,parent)}catch(e){fail(e)}drawManage()};w.append(a)};
-  put(w,tags.filter(t=>!t.parent));tags.filter(t=>tags.some(x=>x.parent===t.id)).forEach(t=>{const w2=el('div','chips');s.append(el('h4','',t.name+'種類'),w2);put(w2,tags.filter(x=>x.parent===t.id),t)})});box.append(s)})}
+  put(w,tags.filter(t=>!t.parent||!tags.some(x=>x.id===t.parent)));tags.filter(t=>tags.some(x=>x.parent===t.id)).forEach(t=>{const w2=el('div','chips');s.append(el('h4','',t.name+'種類'),w2);put(w2,tags.filter(x=>x.parent===t.id),t)})});box.append(s)})}
 async function showBackupDate(){const t=await wrap(db.transaction('meta').objectStore('meta').get('backup'));
  $('lastBackup').textContent=t?'上次匯出：'+new Date(t).toLocaleDateString('zh-TW'):'還沒有匯出過備份。'}
 $('openSettings').onclick=()=>{drawManage();showBackupDate();$('setDlg').showModal()};
@@ -433,9 +462,10 @@ async function unzip(buf){const b=new Uint8Array(buf),v=new DataView(buf),bad=()
 /* 備份 */
 $('export').onclick=async()=>{try{
  if(!items.length)return tell('還沒有衣服','放進衣服之後再匯出。');
- const data={app:'wardrobe',version:7,cats,fits,evs,items:items.map(({photo,...r})=>r)};
+ const data={app:'wardrobe',version:8,cats,fits,evs,items:items.map(({photo,...r})=>r)};
  const d=new Date(),stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
- const blob=zip([['data.json',new TextEncoder().encode(JSON.stringify(data))],...items.map(i=>['photos/'+i.id+'.jpg',new Uint8Array(i.photo)])]);
+ const worn=[];for(const f of fits)if(f.worn){const p=await getMeta(wornKey(f.id));if(p)worn.push(['worn/'+f.id+'.jpg',new Uint8Array(p)])}
+ const blob=zip([['data.json',new TextEncoder().encode(JSON.stringify(data))],...items.map(i=>['photos/'+i.id+'.jpg',new Uint8Array(i.photo)]),...worn]);
  const file=new File([blob],'我的衣櫥備份_'+stamp+'.zip',{type:'application/zip'});
  const r=await ask({title:'備份準備好了',text:items.length+' 件衣服，'+(blob.size/1048576).toFixed(1)+' MB。按「儲存」後選「儲存到檔案」。',buttons:[['取消',''],['儲存','ok','solid']]});
  if(r.act!=='ok')return;
@@ -448,13 +478,13 @@ $('restore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   if(!key)throw new Error('這不是我的衣櫥的備份檔。');const base=key.slice(0,-9),data=JSON.parse(new TextDecoder().decode(m.get(key)));
   if(data.app!=='wardrobe')throw new Error('這不是我的衣櫥的備份檔。');
   let inc=data.items.filter(i=>m.has(base+'photos/'+i.id+'.jpg')).map(i=>({...i,photo:m.get(base+'photos/'+i.id+'.jpg').slice().buffer}));
-  if(!(data.version>=7))[data.cats,inc]=upgrade(data.cats,inc,data.version||1);
+  if(!(data.version>=8))[data.cats,inc]=upgrade(data.cats,inc,data.version||1);
   const r=await ask({title:'匯入 '+inc.length+' 件衣服？',text:items.length?'現有的衣服會留著；同一件會換成備份裡的版本。':'',buttons:[['取消',''],['匯入','ok','solid']]});if(r.act!=='ok')return;
   let nc=data.cats;if(items.length){nc=cats.map(c=>({...c,tags:[...c.tags]}));data.cats.forEach(c=>{const o=nc.find(x=>x.id===c.id);if(!o)nc.push(c);else c.tags.forEach(t=>{if(!o.tags.some(x=>x.id===t.id))o.tags.push(t)})})}
-  nc=arrange(nc);const have=new Set([...items,...inc].map(i=>i.id)),bf=(data.fits||[]).map(f=>({...f,items:f.items.filter(i=>have.has(i))})).filter(f=>f.items.length),fid=new Set(bf.map(f=>f.id));
+  nc=arrange(nc);const have=new Set([...items,...inc].map(i=>i.id)),bf=(data.fits||[]).map(f=>({...f,items:f.items.filter(i=>have.has(i))})).filter(f=>f.items.length).map(f=>({...f,worn:m.has(base+'worn/'+f.id+'.jpg')?f.worn||1:0})),fid=new Set(bf.map(f=>f.id));
   const nf=[...fits.filter(f=>!fid.has(f.id)),...bf].sort((a,b)=>b.created-a.created);
   const be=data.evs||[],eid=new Set(be.map(e=>e.id)),ne=[...evs.filter(e=>!eid.has(e.id)),...be];
-  await write((s,me)=>{inc.forEach(i=>s.put(i));me.put(nc,'cats');me.put(nf,'fits');me.put(ne,'evs');me.put(7,'v')});fits=nf;evs=ne;await tidyEvs();
+  await write((s,me)=>{inc.forEach(i=>s.put(i));bf.forEach(f=>f.worn?me.put(m.get(base+'worn/'+f.id+'.jpg').slice().buffer,wornKey(f.id)):me.delete(wornKey(f.id)));me.put(nc,'cats');me.put(nf,'fits');me.put(ne,'evs');me.put(8,'v')});fits=nf;evs=ne;await tidyEvs();
   cats=nc;const ids=new Set(inc.map(i=>i.id));ids.forEach(dropUrl);items=[...items.filter(i=>!ids.has(i.id)),...inc].sort((a,b)=>b.created-a.created);
   picked.clear();page=0;drawManage();render();
   const lost=data.items.length-inc.length;await tell('匯入完成',inc.length+' 件衣服回來了。'+(lost?'有 '+lost+' 件在備份裡找不到照片，沒有匯入。':''))}catch(err){fail(err)}};
@@ -463,7 +493,7 @@ $('restore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
  const v=await wrap(db.transaction('meta').objectStore('meta').get('v'));const fresh=!cats;if(fresh)cats=defaults();
  fits=await wrap(db.transaction('meta').objectStore('meta').get('fits'))||[];evs=await wrap(db.transaction('meta').objectStore('meta').get('evs'))||[];
  items=(await wrap(db.transaction('items').objectStore('items').getAll())).sort((a,b)=>b.created-a.created);
- if(!(v>=7)){if(!fresh)[cats,items]=upgrade(cats,items,v||1);await write((s,m)=>{if(!fresh)items.forEach(i=>s.put(i));m.put(cats,'cats');m.put(7,'v')})}
+ if(!(v>=8)){if(!fresh)[cats,items]=upgrade(cats,items,v||1);await write((s,m)=>{if(!fresh)items.forEach(i=>s.put(i));m.put(cats,'cats');m.put(8,'v')})}
  $('installNote').hidden=!(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone);render();
  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
  if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{})
